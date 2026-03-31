@@ -50,7 +50,7 @@ Mengatasi masalah *N+1 query* saat mengambil data relasional (seperti User di da
                     │
                     ▼
           ┌──────────────────┐
-          │    WH-GATEWAY    │ (Port 8000/Configurable)
+          │    WH-GATEWAY    │ (Port 8082/Configurable)
           └────────┬─────────┘
                    │
          ┌─────────┼──────────┐

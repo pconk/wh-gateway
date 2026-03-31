@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
-	"github.com/vektah/gqlparser/v2/gqlerror"
 	"google.golang.org/grpc"
 )
 
@@ -56,23 +54,22 @@ func TestAuthMiddleware(t *testing.T) {
 		assert.Equal(t, http.StatusOK, rec.Code)
 	})
 
-	t.Run("Unauthorized - Missing Header", func(t *testing.T) {
+	t.Run("Allow Anonymous - Missing Header", func(t *testing.T) {
 		mw := AuthMiddleware(authClient)
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest("POST", "/query", nil)
 
-		mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})).ServeHTTP(rec, req)
+		nextCalled := false
+		nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			nextCalled = true
+			user := GetUserInfo(r.Context())
+			assert.Nil(t, user) // Verify no user info is injected
+			w.WriteHeader(http.StatusOK)
+		})
 
-		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		mw(nextHandler).ServeHTTP(rec, req)
 
-		var resp struct {
-			Errors []gqlerror.Error `json:"errors"`
-		}
-		json.Unmarshal(rec.Body.Bytes(), &resp)
-		assert.NotEmpty(t, resp.Errors)
-		assert.Equal(t, "Authorization header is required", resp.Errors[0].Message)
-
-		extensions := resp.Errors[0].Extensions
-		assert.Equal(t, "UNAUTHENTICATED", extensions["code"])
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, nextCalled)
 	})
 }
