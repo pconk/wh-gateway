@@ -1,0 +1,51 @@
+type Item {
+  id: ID!
+  sku: String!
+  name: String!
+  stock: Int!
+  category: Category
+}
+
+type Category {
+  id: ID!
+  name: String!
+}
+
+type User {
+  id: ID!
+  username: String!
+  role: String!
+  position: String
+}
+
+# Contoh penyesuaian di Gateway
+type AuditLog {
+  id: ID!
+  userId: Int!
+  action: String!
+  sku: String
+  productName: String
+  quantityChanged: Int
+  finalStock: Int
+  createdAt: String
+  performedBy: User
+}
+
+
+type Query {
+  # Mengambil data dari Warehouse API (REST)
+  items(page: Int, limit: Int): [Item]
+  
+  # Mengambil data dari Audit Service (gRPC) & Auth Service (DataLoader)
+  recentAuditLogs(limit: Int): [AuditLog]
+}
+
+type Mutation {
+  # Meneruskan ke Warehouse API dengan Header X-User-ID
+  updateStock(
+    itemId: ID!, 
+    quantity: Int!, 
+    type: String!, 
+    reason: String!
+  ): Boolean
+}

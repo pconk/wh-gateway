@@ -1,0 +1,20 @@
+services:
+  wh-gateway:
+    build: .
+    container_name: wh-gateway
+    ports:
+      - "${APP_PORT:-8082}:8082"
+    environment:
+      - APP_PORT=8082
+      - AUTH_SERVICE_ADDR=auth-service:50051
+      - AUDIT_SERVICE_ADDR=audit-service:50052
+      - WAREHOUSE_API_URL=http://warehouse-api:8080
+    networks:
+      - warehouse-network
+    restart: always
+
+networks:
+  warehouse-network:
+    external: true
+    # Jika network belum ada, buat manual dengan: 
+    # docker network create warehouse-network

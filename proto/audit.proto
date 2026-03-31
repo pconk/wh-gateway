@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package audit;
+
+option go_package = "async-audit-service/pb";
+
+import "google/protobuf/timestamp.proto";
+
+service AuditService {
+  rpc LogActivity(AuditRequest) returns (AuditResponse);
+  rpc GetRecentLogs(GetRecentLogsRequest ) returns (GetRecentLogsResponse);
+}
+
+message AuditRequest {
+  // Pelaku & Lokasi
+  string username = 1;
+  string warehouse_id = 2;
+  string role = 3;
+
+  // Detail Transaksi
+  string action = 4; // Contoh: "STOCK_OUT", "ADJUSTMENT"
+  string sku = 5;
+  string product_name = 6;
+  int32 quantity_changed = 7;
+  int32 final_stock = 8;
+
+  // Metadata & Waktu
+  google.protobuf.Timestamp timestamp = 9;
+  map<string, string> metadata = 10; // Digunakan untuk {"request_id": "UUID"}
+}
+
+message AuditLog {
+  // Pelaku & Lokasi
+  string id = 1;
+  string username = 2;
+  string warehouse_id = 3;
+  string role = 4;
+
+  // Detail Transaksi
+  string action = 5; // Contoh: "STOCK_OUT", "ADJUSTMENT"
+  string sku = 6;
+  string product_name = 7;
+  int32 quantity_changed = 8;
+  int32 final_stock = 9;
+
+  string created_at = 10;  
+}
+
+message AuditResponse {
+  bool success = 1;
+}
+
+message GetRecentLogsResponse  {
+  repeated AuditLog logs = 1;
+}
+
+message GetRecentLogsRequest  {
+  int32 limit = 1;
+}

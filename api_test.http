@@ -1,0 +1,111 @@
+### Variabel Lingkungan
+@gatewayUrl = http://localhost:8082
+@authUrl = http://localhost:8081
+@requestId = test-trace-12345
+
+### 1. LOGIN (Mendapatkan JWT dari Auth Service)
+# @name login
+POST {{authUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "admin_gudang",
+    "password": "password123"
+}
+
+### Simpan token dari response login
+@authToken = {{login.response.body.data.token}}
+
+
+### 2. QUERY: Get Items (Fetch dari Warehouse API via Gateway)
+POST {{gatewayUrl}}/query
+Authorization: Bearer {{authToken}}
+X-Request-ID: {{requestId}}-items
+Content-Type: application/json
+X-Apollo-Operation-Name: GetItems
+
+{
+    "query": "query GetItems($page: Int, $limit: Int) { items(page: $page, limit: $limit) { id sku name stock category { id name } } }",
+    "variables": {
+        "page": 1,
+        "limit": 5
+    }
+}
+
+
+### 3. QUERY: Recent Audit Logs (Fetch dari Audit Service & Auth Service via DataLoader)
+### Note: Ini akan menguji distributed tracing dan stitching data User
+POST {{gatewayUrl}}/query
+Authorization: Bearer {{authToken}}
+X-Request-ID: {{requestId}}-audit
+Content-Type: application/json
+
+{
+    "query": "query GetAuditLogs($limit: Int) { recentAuditLogs(limit: $limit) { id action sku productName quantityChanged finalStock createdAt performedBy { id username role position } } }",
+    "variables": {
+        "limit": 5
+    }
+}
+
+
+### 4. MUTATION: Update Stock (Meneruskan ke Warehouse API)
+POST {{gatewayUrl}}/query
+Authorization: Bearer {{authToken}}
+X-Request-ID: {{requestId}}-update
+Content-Type: application/json
+
+{
+    "query": "mutation UpdateStock($itemId: ID!, $qty: Int!, $type: String!, $reason: String!) { updateStock(itemId: $itemId, quantity: $qty, type: $type, reason: $reason) }",
+    "variables": {
+        "itemId": "1",
+        "qty": 10,
+        "type": "IN",
+        "reason": "Restock dari supplier A"
+    }
+}
+
+
+### 5. ERROR TEST: Update Stock dengan ID Invalid
+POST {{gatewayUrl}}/query
+Authorization: Bearer {{authToken}}
+X-Request-ID: {{requestId}}-error-id
+Content-Type: application/json
+
+{
+    "query": "mutation UpdateStock($itemId: ID!, $qty: Int!, $type: String!, $reason: String!) { updateStock(itemId: $itemId, quantity: $qty, type: $type, reason: $reason) }",
+    "variables": {
+        "itemId": "abc",
+        "qty": 5,
+        "type": "OUT",
+        "reason": "Test Error"
+    }
+}
+
+
+### 6. ERROR TEST: Tanpa Token (Harus ditolak AuthMiddleware)
+POST {{gatewayUrl}}/query
+X-Request-ID: {{requestId}}-unauthorized
+Content-Type: application/json
+
+{
+    "query": "query { items(page: 1, limit: 1) { name } }"
+}
+
+
+### 7. PLAYGROUND (Cek apakah server running)
+GET {{gatewayUrl}}/
+
+### 8. HEALTH (Cek apakah server running)
+GET {{gatewayUrl}}/health
+```
+
+### Cara Menggunakan File Ini:
+1.  **Login Terlebih Dahulu**: Klik `Send Request` pada bagian **1. LOGIN**. Token akan otomatis tersimpan di variabel `@authToken` (berkat fitur REST Client `# @name login`).
+2.  **Test Query/Mutation**: Lanjutkan dengan mengklik `Send Request` pada bagian lainnya. 
+3.  **Pantau Log**: Sambil menjalankan test ini, kamu bisa melihat log di terminal Gateway, Warehouse API, dan Audit Service. Kamu akan melihat bahwa `X-Request-ID` yang sama muncul di ketiga layanan tersebut untuk satu request yang sama.
+
+Ada yang ingin kamu tambahkan atau sesuaikan lagi di skenario testingnya?
+
+<!--
+[PROMPT_SUGGESTION]Bantu saya menambahkan penanganan error global di Gateway agar pesan error gRPC tidak terlalu teknis saat dikirim ke frontend.[/PROMPT_SUGGESTION]
+[PROMPT_SUGGESTION]Bagaimana cara membuat skrip bash otomatis untuk menjalankan semua test ini dan memverifikasi status code-nya?[/PROMPT_SUGGESTION]
